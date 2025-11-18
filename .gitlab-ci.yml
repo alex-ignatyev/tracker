@@ -1,0 +1,48 @@
+image: eclipse-temurin:19-jdk-jammy
+
+variables:
+    ANDROID_COMPILE_SDK: "34"
+    ANDROID_BUILD_TOOLS: "34.0.0"
+    ANDROID_SDK_TOOLS: "9477386"
+
+before_script:
+    - export GRADLE_USER_HOME=$(pwd)/.gradle
+    - apt-get --quiet update --yes
+    - apt-get --quiet install --yes wget unzip
+    - export ANDROID_HOME="${PWD}/android-sdk-root"
+    - install -d $ANDROID_HOME
+    - wget --no-verbose --output-document=$ANDROID_HOME/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_SDK_TOOLS}_latest.zip
+    - unzip -q -d "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/cmdline-tools.zip"
+    - mv -T "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/tools"
+    - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/tools/bin
+    - sdkmanager --version
+    - yes | sdkmanager --licenses > /dev/null || true
+    - sdkmanager "platforms;android-${ANDROID_COMPILE_SDK}"
+    - sdkmanager "platform-tools"
+    - sdkmanager "build-tools;${ANDROID_BUILD_TOOLS}"
+    - chmod +x ./gradlew
+
+cache:
+    key: ${CI_PROJECT_ID}
+    paths:
+        - .gradle/
+
+stages:
+    - build
+    - analyze
+    - test
+    - deploy
+
+detekt:
+    stage: analyze
+    script:
+        - ./gradlew detekt
+
+assembleDebug:
+    interruptible: true
+    stage: build
+    script:
+        - ./gradlew assembleDebug
+    artifacts:
+        paths:
+            - app/build/outputs/
